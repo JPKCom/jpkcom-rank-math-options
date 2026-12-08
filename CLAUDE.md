@@ -9,9 +9,9 @@ Small companion plugin that applies opinionated tweaks to [Rank Math SEO](https:
 - **Required Plugin:** `seo-by-rank-math`
 - **Network:** `true` (can be network-activated)
 
-> **Verified against Rank Math 1.0.275** (released 2026-07-28, the current release at the time of writing). Every hook below carries the Rank Math file and line that consumes it — check those first when a Rank Math update lands, because two of them had silently drifted before 1.0.10.
+> **Verified against Rank Math 1.0.283** (re-checked 2026-12-08 on WordPress 7.2-RC6: every consumer below still exists, two had moved by a few lines; live, all four filters return `true`, `Optin::can_track()` is `false` and the front end carries no credit comment; first verified against 1.0.275). Every hook below carries the Rank Math file and line that consumes it — check those first when a Rank Math update lands, because two of them had silently drifted before 1.0.10.
 >
-> Header mismatch worth knowing: this plugin declares `Tested up to: 7.1`, in line with the rest of the JPKCom fleet, where that value is a statement of intent rather than a measurement. Rank Math itself — a hard dependency via `Requires Plugins` — declares `tested up to 7.0.2`.
+> Header: this plugin declares `Tested up to: 7.2` since 1.0.14, measured against WordPress 7.2-RC6 with WP-CLI 3.0.1 and Rank Math 1.0.283. Rank Math itself — a hard dependency via `Requires Plugins` — declares `Tested up to: 7.1` in 1.0.283.
 
 ---
 
@@ -99,11 +99,11 @@ jpkcom-rank-math-options/
 
 **Family updates (updater 1.5.0).** WordPress only runs the code of active plugins, so the updater copy inside an inactive JPKCom plugin never runs and that plugin was never offered an update. Since 1.5.0 every copy registers in a shared registry (`$GLOBALS['jpkcom_git_updater_registry']`); the copy with the highest `UPDATER_VERSION` is elected leader (ties: the first registered) and serves every installed JPKCom plugin, active or inactive. A plugin counts as JPKCom when its Plugin URI is `https://github.com/JPKCom/<slug>` and it sits in the canonical `<slug>/<slug>.php` layout. The leader provides the update rows with icons, "View details" and the SHA-256 gate (`upgrader_pre_download` at priority `PHP_INT_MAX - 100`, which also hashes a package an earlier filter supplied instead of trusting it). All other 1.5+ copies stay passive; a plugin whose pre-1.5 copy is loaded keeps serving itself and the leader leaves it alone.
 - Package URLs are removed before the update transient is stored (`pre_set_site_transient_update_plugins`) and re-injected on read. A request in which no 1.5+ copy is loaded therefore finds an empty package and core refuses the update ("Update package not available") instead of installing an unverified ZIP.
-- Version-control checkouts (`.git`, `.svn`, `.hg`, `.bzr`; core's `automatic_updates_is_vcs_checkout` filter applies) and renamed folders (e.g. `<slug>-main`) are told about a new release but never get a package (core shows "Automatic update is unavailable for this plugin", and the gate refuses an update through a stale row with core's `no_package` error): an update would wipe the working tree, or unpack into `<slug>/` and orphan the active plugin.
+- Version-control checkouts (`.git`, `.svn`, `.hg`, `.bzr` as a directory **or a file** - in a Git worktree or submodule `.git` is a file; since updater 1.5.1, like WordPress 7.2's automatic updater; only the plugin's own directory, not its parents; core's `automatic_updates_is_vcs_checkout` filter applies) and renamed folders (e.g. `<slug>-main`) are told about a new release but never get a package (core shows "Automatic update is unavailable for this plugin", and the gate refuses an update through a stale row with core's `no_package` error): an update would wipe the working tree, or unpack into `<slug>/` and orphan the active plugin.
 - Installs without a plugin name (`wp plugin install <url>`, the details modal) are claimed by the asset's file name `<slug>.zip`, as in 1.4, so every URL GitHub serves for a release asset (`releases/latest/download/`, any case, `www.`, `http`, a query string) must match the manifest checksum.
 - Manifests are fetched while rendering update data only for users with `update_plugins`, in cron and in WP-CLI; an interactive request fetches at most 5 uncached manifests, and a host breaker (`jpk_git_update_host_fail`, 15 min) stops further reads after a transport error, a 429/5xx or a fetch slower than 3 s. Installs, updates and the details modal always may fetch. The manifest cache (`jpk_git_update_<md5(slug)>`, shared with older copies) lives 24–30 h, spread per plugin.
 - Multisite: at least one JPKCom plugin with updater 1.5+ must be network-active or active on the main site. A plugin that is active only on a subsite cannot serve updates (nothing is offered; nothing unverified is installed).
-- Covered by `tests/test-updater-family.php`, identical in every JPKCom plugin (170 checks, red against 1.4.0). Measured live on WordPress 7.1.3, single site and multisite.
+- Covered by `tests/test-updater-family.php`, identical in every JPKCom plugin (173 checks, red against 1.4.0; the three Git-worktree checks are red against 1.5.0). Measured live on WordPress 7.1.3, single site and multisite.
 
 ---
 
@@ -133,12 +133,12 @@ Triggered by **pushing a `v*` tag** — that tag push is the only trigger, and t
 
 ## Filters & actions applied to Rank Math
 
-| Hook | Value | Consumed by (Rank Math 1.0.275) | Effect |
+| Hook | Value | Consumed by (Rank Math 1.0.283) | Effect |
 |------|-------|--------------------------------|--------|
 | `rank_math/can_edit_file` | `__return_true` | `Helper::is_edit_allowed()`, `includes/helpers/class-conditional.php:160` | Keeps the robots.txt / .htaccess editors usable — see the caveat below |
 | `rank_math/frontend/remove_credit_notice` | `__return_true` | `Head::credits()`, `includes/frontend/class-head.php:415` | Removes the "Search Engine Optimization by Rank Math" HTML comment |
 | `rank_math/sitemap/remove_credit` | `__return_true` | `class-sitemap-xml.php:113`, `sitemap-xsl.php:126` and `:214` | Removes the generator credit from the sitemap XML and its stylesheet |
-| `rank_math/llms_txt/remove_credit` | `__return_true` | `LLMS_Txt::add_header_content()`, `includes/modules/llms/class-llms-txt.php:160` | Drops the intro line + blank line so `llms.txt` opens with the site H1, as the format expects |
+| `rank_math/llms_txt/remove_credit` | `__return_true` | `LLMS_Txt::add_header_content()`, `includes/modules/llms/class-llms-txt.php:162` | Drops the intro line + blank line so `llms.txt` opens with the site H1, as the format expects |
 | `option_rank_math_mixpanel_optin` `default_option_…` `pre_update_option_…` | `__return_false` (`PHP_INT_MAX`) | `Optin::can_track()` / `::is_enabled()`, `vendor/wp-media/wp-mixpanel/src/Optin.php:56` and `:37` | Forces the anonymous usage tracking off, and keeps the stored value from ever becoming true |
 | `admin_bar_menu` (prio 999) | `remove_node( 'rank-math' )` | `Admin_Bar_Menu::MENU_IDENTIFIER`, registered at prio 100 | Removes Rank Math's top-level admin bar node |
 
@@ -162,7 +162,7 @@ Neither could be demonstrated through output on the `posts.ddev.site` test insta
 
 ### Telemetry: why the option name matters
 
-Up to 1.0.9 this plugin rewrote a `usage_tracking` key inside `rank-math-options-general`. That was inert. The settings field is declared `'save_field' => false` (`includes/settings/general/others.php:99`), is never written to that option — the raw database value has no such key — and its displayed state comes from `escape_cb` reading `get_option( 'rank_math_mixpanel_optin' )`. Nothing consults `rank-math-options-general` for the tracking decision.
+Up to 1.0.9 this plugin rewrote a `usage_tracking` key inside `rank-math-options-general`. That was inert. The settings field is declared `'save_field' => false` (`includes/settings/general/others.php:104` in 1.0.283), is never written to that option — the raw database value has no such key — and its displayed state comes from `escape_cb` reading `get_option( 'rank_math_mixpanel_optin' )`. Nothing consults `rank-math-options-general` for the tracking decision.
 
 Measured against 1.0.275 before the fix: with tracking opted in, `Optin::can_track()` returned `true` while this plugin was active. Filtering the read of `rank_math_mixpanel_optin` covers both `can_track()` and `is_enabled()`; `pre_update_option_*` additionally means an opt-in never lands in the database, so removing this plugin cannot leave tracking switched on behind it.
 
