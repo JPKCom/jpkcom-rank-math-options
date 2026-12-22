@@ -7,10 +7,11 @@
  * recorded registrations are then asserted and the callbacks invoked.
  *
  * The Rank Math side of each hook was verified by hand against Rank Math
- * 1.0.275; the file references in the comments below point at the code that
+ * 1.0.285; the file references in the comments below point at the code that
  * consumes them.
  *
- * Every case below is red against 1.0.9.
+ * The opt-in event and the deletion of a stored opt-in are red against 1.0.14, the
+ * other cases against 1.0.9.
  *
  * @package JPKCom_Rank_Math_Options
  * @since 1.0.10
@@ -35,6 +36,52 @@ if ( ! function_exists( function: 'add_filter' ) ) {
     function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): void {
         $GLOBALS['jpkcom_hooks']['filter'][ $hook ][] = array( $callback, $priority );
     }
+}
+
+if ( ! function_exists( function: 'remove_all_actions' ) ) {
+    function remove_all_actions( string $hook, int|false $priority = false ): bool {
+        unset( $GLOBALS['jpkcom_hooks']['action'][ $hook ] );
+        return true;
+    }
+}
+
+if ( ! function_exists( function: 'register_deactivation_hook' ) ) {
+    function register_deactivation_hook( string $file, callable $callback ): void {
+        $GLOBALS['jpkcom_deactivate'] = $callback;
+    }
+}
+
+/** Options per site: $GLOBALS['jpkcom_options'][site id][name]. Site 1 is the current one. */
+$GLOBALS['jpkcom_options'] = array();
+$GLOBALS['jpkcom_site']    = 1;
+$GLOBALS['jpkcom_ajax']    = false;
+
+function delete_option( string $name ): bool {
+    unset( $GLOBALS['jpkcom_options'][ $GLOBALS['jpkcom_site'] ][ $name ] );
+    return true;
+}
+
+function wp_doing_ajax(): bool {
+    return $GLOBALS['jpkcom_ajax'];
+}
+
+function get_current_network_id(): int {
+    return 1;
+}
+
+function get_sites( array $args = array() ): array {
+    // Core returns 100 sites unless `number` says otherwise.
+    return array_slice( array_keys( $GLOBALS['jpkcom_options'] ), 0, ( $args['number'] ?? 100 ) ?: null );
+}
+
+function switch_to_blog( int $site_id ): bool {
+    $GLOBALS['jpkcom_site'] = $site_id;
+    return true;
+}
+
+function restore_current_blog(): bool {
+    $GLOBALS['jpkcom_site'] = 1;
+    return true;
 }
 
 if ( ! function_exists( function: 'plugin_basename' ) ) {
@@ -159,6 +206,65 @@ jpkcom_check(
     $pre_update === array() ? 'not registered' : 'filter returned a truthy value'
 );
 
+/*
+ * Optin::enable() fires this action although nothing was stored, and Rank Math's
+ * listener (Tracking::track_optin_change(), includes/class-tracking.php) then
+ * sends a consent event to Mixpanel without checking the stored state.
+ */
+$jpkcom_sent = 0;
+add_action( 'rank_math_mixpanel_optin_changed', static function () use ( &$jpkcom_sent ): void {
+    ++$jpkcom_sent;
+} );
+
+// Like do_action(): by priority, and without the callbacks removed on the way.
+$listeners = jpkcom_hooked( 'action', 'rank_math_mixpanel_optin_changed' );
+usort( $listeners, static fn( array $a, array $b ): int => $a[1] <=> $b[1] );
+
+foreach ( $listeners as $listener ) {
+    if ( in_array( $listener, jpkcom_hooked( 'action', 'rank_math_mixpanel_optin_changed' ), true ) ) {
+        $listener[0]( true );
+    }
+}
+
+jpkcom_check( 'an opt-in click is not reported to Rank Math\'s listener', $jpkcom_sent === 0, 'the consent event is sent' );
+
+/*
+ * An opt-in stored before this plugin was installed is only hidden by the
+ * filters above and would count again after deactivation.
+ */
+$optin  = array( 'rank_math_mixpanel_optin' => '1', 'other' => 'x' );
+$others = array( 'other' => 'x' );
+
+$jpkcom_admin_init = static function (): void {
+    foreach ( jpkcom_hooked( 'action', 'admin_init' ) as $entry ) {
+        $entry[0]();
+    }
+};
+
+$GLOBALS['jpkcom_options'] = array( 1 => $optin );
+$GLOBALS['jpkcom_ajax']    = true;
+$jpkcom_admin_init();
+jpkcom_check( 'AJAX requests do not look for a stored opt-in', $GLOBALS['jpkcom_options'][1] === $optin );
+
+$GLOBALS['jpkcom_ajax'] = false;
+$jpkcom_admin_init();
+jpkcom_check( 'an admin page deletes a stored opt-in and nothing else', $GLOBALS['jpkcom_options'][1] === $others );
+
+$jpkcom_deactivate = $GLOBALS['jpkcom_deactivate'] ?? static function (): void {};
+
+$GLOBALS['jpkcom_options'] = array_fill( 1, 150, $optin );
+$jpkcom_deactivate( false );
+jpkcom_check(
+    'deactivation on one site deletes it there only',
+    $GLOBALS['jpkcom_options'][1] === $others && $GLOBALS['jpkcom_options'][2] === $optin
+);
+
+$jpkcom_deactivate( true );
+jpkcom_check(
+    'network deactivation deletes it on every site',
+    $GLOBALS['jpkcom_options'] === array_fill( 1, 150, $others ) && $GLOBALS['jpkcom_site'] === 1
+);
+
 jpkcom_check(
     'the inert option_rank-math-options-general filter is gone',
     jpkcom_hooked( 'filter', 'option_rank-math-options-general' ) === array(),
@@ -185,7 +291,7 @@ jpkcom_check(
     'still buffering the response and matching on $_SERVER[REQUEST_URI]'
 );
 
-/* Hooks that must not regress; each verified against Rank Math 1.0.275. */
+/* Hooks that must not regress; each verified against Rank Math 1.0.285. */
 $expected_true = array(
     // Helper::is_edit_allowed(), includes/helpers/class-conditional.php:160.
     'rank_math/can_edit_file',

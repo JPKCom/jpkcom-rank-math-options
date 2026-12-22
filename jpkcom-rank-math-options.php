@@ -77,13 +77,16 @@ add_action( 'plugins_loaded', 'jpkcom_rank_math_options_textdomain' );
  * includes/helpers/class-conditional.php) is:
  *
  *     ( ! defined( 'DISALLOW_FILE_EDIT' ) || ! DISALLOW_FILE_EDIT ) &&
- *     ( ! defined( 'DISALLOW_FILE_MODS' ) || ! DISALLOW_FILE_MODS )
+ *     wp_is_file_mod_allowed( 'rank_math_can_edit_file' )
  *
- * With neither constant defined that is already true, so this filter only ever
- * changes anything when one of them *is* defined - it deliberately overrides
- * that hardening so the robots.txt and .htaccess editors stay usable. Both
- * remain behind Rank Math's own capability checks. Note that .htaccess is
- * effectively server configuration on Apache; this is a conscious trade.
+ * The second line is false when DISALLOW_FILE_MODS is set or when the
+ * `file_mod_allowed` filter says so, which hosts use to lock a site. Without any
+ * of these the result is already true, so this filter only ever changes
+ * something when one of them forbids editing - it deliberately overrides that
+ * hardening so the robots.txt and .htaccess editors stay usable. Both remain
+ * behind Rank Math's own capability checks, and on multisite Rank Math removes
+ * the robots.txt tab regardless. Note that .htaccess is effectively server
+ * configuration on Apache; this is a conscious trade.
  *
  * @since 1.0.0
  *
@@ -147,7 +150,8 @@ add_filter( 'rank_math/llms_txt/remove_credit', '__return_true' );
  *
  * `pre_update_option_*` additionally keeps the stored value from ever becoming
  * true. Without it an opt-in would write `true` to the database, and disabling
- * or removing this plugin later would silently switch tracking on.
+ * or removing this plugin later would silently switch tracking on. An opt-in
+ * from before is deleted further down.
  *
  * @since 1.0.1  Initial attempt used a non-existent `rank_math/usage_tracking` filter.
  * @since 1.0.2  Replaced with an `option_rank-math-options-general` filter that
@@ -163,6 +167,85 @@ add_filter( 'rank_math/llms_txt/remove_credit', '__return_true' );
 add_filter( 'option_rank_math_mixpanel_optin', '__return_false', PHP_INT_MAX );
 add_filter( 'default_option_rank_math_mixpanel_optin', '__return_false', PHP_INT_MAX );
 add_filter( 'pre_update_option_rank_math_mixpanel_optin', '__return_false', PHP_INT_MAX );
+
+
+/**
+ * Keep the opt-in itself from being reported.
+ *
+ * `Optin::enable()` fires `rank_math_mixpanel_optin_changed` whether or not the
+ * option could be stored, and Rank Math's listener then sends "WordPress Plugin
+ * Data Consent Changed" to Mixpanel without looking at the stored state. As the
+ * option always reads false here, every further click would send it again.
+ *
+ * Runs before all other listeners and removes them. Doing it at this moment and
+ * not on `init` makes it independent of when Rank Math registers its listener.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function jpkcom_rank_math_options_silence_optin_event(): void {
+    remove_all_actions( 'rank_math_mixpanel_optin_changed' );
+}
+
+add_action( 'rank_math_mixpanel_optin_changed', 'jpkcom_rank_math_options_silence_optin_event', PHP_INT_MIN );
+
+
+/**
+ * Delete an opt-in that was stored while this plugin was not active.
+ *
+ * The filters above only hide it: it would count again as soon as the plugin is
+ * gone, and Rank Math cannot delete it either, because its own opt-out stops at
+ * a value that already reads false.
+ *
+ * Runs on admin requests, because an activation hook does not run on updates
+ * and because an import can bring the value back. Without a stored value
+ * `delete_option()` costs one indexed query and writes nothing.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function jpkcom_rank_math_options_delete_optin(): void {
+    if ( ! wp_doing_ajax() ) {
+        delete_option( 'rank_math_mixpanel_optin' );
+    }
+}
+
+add_action( 'admin_init', 'jpkcom_rank_math_options_delete_optin' );
+
+
+/**
+ * Delete it on deactivation as well, on every site the plugin was active for.
+ *
+ * Covers sites whose admin area nobody has opened since the plugin was
+ * installed, and WP-CLI, which does not fire `admin_init`.
+ *
+ * @since 1.1.0
+ *
+ * @param bool $network_wide Whether the plugin is deactivated for the network.
+ * @return void
+ */
+function jpkcom_rank_math_options_deactivate( bool $network_wide = false ): void {
+    if ( ! $network_wide ) {
+        delete_option( 'rank_math_mixpanel_optin' );
+        return;
+    }
+
+    $site_ids = get_sites( [
+        'fields'     => 'ids',
+        'number'     => 0,
+        'network_id' => get_current_network_id(),
+    ] );
+
+    foreach ( $site_ids as $site_id ) {
+        switch_to_blog( (int) $site_id );
+        delete_option( 'rank_math_mixpanel_optin' );
+        restore_current_blog();
+    }
+}
+
+register_deactivation_hook( __FILE__, 'jpkcom_rank_math_options_deactivate' );
 
 
 /**
