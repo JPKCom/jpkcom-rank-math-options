@@ -9,7 +9,7 @@ Small companion plugin that applies opinionated tweaks to [Rank Math SEO](https:
 - **Required Plugin:** `seo-by-rank-math`
 - **Network:** `true` (can be network-activated)
 
-> **Verified against Rank Math 1.0.283** (re-checked 2026-12-08 on WordPress 7.2-RC6: every consumer below still exists, two had moved by a few lines; live, all four filters return `true`, `Optin::can_track()` is `false` and the front end carries no credit comment; first verified against 1.0.275). Every hook below carries the Rank Math file and line that consumes it — check those first when a Rank Math update lands, because two of them had silently drifted before 1.0.10.
+> **Verified against Rank Math 1.0.285** (2026-12-22, WordPress 7.2: every consumer below re-read in the source; live, the four `can_edit_file` cases, the opt-in event and the deletion of a stored opt-in). Before that 1.0.283 (2026-12-08 on WordPress 7.2-RC6: every consumer below still exists, two had moved by a few lines; live, all four filters return `true`, `Optin::can_track()` is `false` and the front end carries no credit comment; first verified against 1.0.275). Every hook below carries the Rank Math file and line that consumes it — check those first when a Rank Math update lands, because two of them had silently drifted before 1.0.10.
 >
 > Header: this plugin declares `Tested up to: 7.2` since 1.0.14, measured against WordPress 7.2-RC6 with WP-CLI 3.0.1 and Rank Math 1.0.283. Rank Math itself — a hard dependency via `Requires Plugins` — declares `Tested up to: 7.1` in 1.0.283.
 
@@ -31,6 +31,9 @@ Main file (jpkcom-rank-math-options.php)
 ├── option_rank_math_mixpanel_optin         → __return_false  (PHP_INT_MAX)
 ├── default_option_rank_math_mixpanel_optin → __return_false  (PHP_INT_MAX)
 ├── pre_update_option_rank_math_mixpanel_optin → __return_false (PHP_INT_MAX)
+├── rank_math_mixpanel_optin_changed (PHP_INT_MIN) → removes all listeners, so that the opt-in is not reported
+├── admin_init      → delete a stored opt-in
+├── deactivation    → delete it, on network deactivation for every site
 ├── admin_bar_menu  → remove_node( 'rank-math' ) (prio 999)
 └── init @ priority 5: boot JPKComGitPluginUpdater
 ```
@@ -133,25 +136,28 @@ Triggered by **pushing a `v*` tag** — that tag push is the only trigger, and t
 
 ## Filters & actions applied to Rank Math
 
-| Hook | Value | Consumed by (Rank Math 1.0.283) | Effect |
+| Hook | Value | Consumed by (Rank Math 1.0.285) | Effect |
 |------|-------|--------------------------------|--------|
 | `rank_math/can_edit_file` | `__return_true` | `Helper::is_edit_allowed()`, `includes/helpers/class-conditional.php:160` | Keeps the robots.txt / .htaccess editors usable — see the caveat below |
 | `rank_math/frontend/remove_credit_notice` | `__return_true` | `Head::credits()`, `includes/frontend/class-head.php:415` | Removes the "Search Engine Optimization by Rank Math" HTML comment |
 | `rank_math/sitemap/remove_credit` | `__return_true` | `class-sitemap-xml.php:113`, `sitemap-xsl.php:126` and `:214` | Removes the generator credit from the sitemap XML and its stylesheet |
 | `rank_math/llms_txt/remove_credit` | `__return_true` | `LLMS_Txt::add_header_content()`, `includes/modules/llms/class-llms-txt.php:162` | Drops the intro line + blank line so `llms.txt` opens with the site H1, as the format expects |
 | `option_rank_math_mixpanel_optin` `default_option_…` `pre_update_option_…` | `__return_false` (`PHP_INT_MAX`) | `Optin::can_track()` / `::is_enabled()`, `vendor/wp-media/wp-mixpanel/src/Optin.php:56` and `:37` | Forces the anonymous usage tracking off, and keeps the stored value from ever becoming true |
+| `rank_math_mixpanel_optin_changed` (`PHP_INT_MIN`) | `remove_all_actions()` | fired by `Optin::enable()`, `Optin.php:77`; listener `Tracking::track_optin_change()`, `includes/class-tracking.php:81` | The opt-in click sends no consent event |
 | `admin_bar_menu` (prio 999) | `remove_node( 'rank-math' )` | `Admin_Bar_Menu::MENU_IDENTIFIER`, registered at prio 100 | Removes Rank Math's top-level admin bar node |
 
 ### `can_edit_file` overrides a hardening constant — read this before changing it
 
-Rank Math's default is not "hidden on multisite", as this file claimed until 1.0.10. It is:
+Rank Math's default is not "hidden on multisite", as this file claimed until 1.0.10. In 1.0.283 and 1.0.285 it is (1.0.275 still read `DISALLOW_FILE_MODS` directly):
 
 ```php
 ( ! defined( 'DISALLOW_FILE_EDIT' ) || ! DISALLOW_FILE_EDIT ) &&
-( ! defined( 'DISALLOW_FILE_MODS' ) || ! DISALLOW_FILE_MODS )
+wp_is_file_mod_allowed( 'rank_math_can_edit_file' )
 ```
 
-With neither constant defined that is already `true`, so **the filter's only possible effect is to override an explicit hardening setting.** On a site that sets `DISALLOW_FILE_EDIT`, this plugin re-opens Rank Math's `.htaccess` editor for anyone holding Rank Math's own capability — and on Apache, `.htaccess` is effectively server configuration. That is the deliberate purpose of the plugin, but it is a trade, not a convenience. If it should ever be narrowed, the obvious line is to keep overriding `DISALLOW_FILE_EDIT` while respecting the stronger `DISALLOW_FILE_MODS`.
+`wp_is_file_mod_allowed()` is false with `DISALLOW_FILE_MODS` and whenever the `file_mod_allowed` filter says so (hosts use it to lock sites). Without any of these the result is already `true`, so **the filter's only possible effect is to override an explicit lock**, the host's included (measured: `is_edit_allowed()` is `true` with the plugin and `false` without it in all three cases). On such a site this plugin re-opens Rank Math's `.htaccess` editor for anyone holding Rank Math's own capability — and on Apache, `.htaccess` is effectively server configuration. That is the deliberate purpose of the plugin, but it is a trade, not a convenience. If it should ever be narrowed, the obvious line is to keep overriding `DISALLOW_FILE_EDIT` while respecting the stronger `DISALLOW_FILE_MODS`.
+
+Multisite has rules of its own, which this plugin does not touch: `Option_Center::remove_unwanted_general_tabs()` always removes the robots.txt tab there, and the .htaccess tab for users without `edit_htaccess`.
 
 ### Two hooks that can look broken but are not
 
@@ -164,7 +170,11 @@ Neither could be demonstrated through output on the `posts.ddev.site` test insta
 
 Up to 1.0.9 this plugin rewrote a `usage_tracking` key inside `rank-math-options-general`. That was inert. The settings field is declared `'save_field' => false` (`includes/settings/general/others.php:104` in 1.0.283), is never written to that option — the raw database value has no such key — and its displayed state comes from `escape_cb` reading `get_option( 'rank_math_mixpanel_optin' )`. Nothing consults `rank-math-options-general` for the tracking decision.
 
-Measured against 1.0.275 before the fix: with tracking opted in, `Optin::can_track()` returned `true` while this plugin was active. Filtering the read of `rank_math_mixpanel_optin` covers both `can_track()` and `is_enabled()`; `pre_update_option_*` additionally means an opt-in never lands in the database, so removing this plugin cannot leave tracking switched on behind it.
+Measured against 1.0.275 before the fix: with tracking opted in, `Optin::can_track()` returned `true` while this plugin was active. Filtering the read of `rank_math_mixpanel_optin` covers both `can_track()` and `is_enabled()`; `pre_update_option_*` additionally means an opt-in never lands in the database.
+
+**The opt-in event (since 1.1.0).** `Optin::enable()` calls `update_option()`, does not look at the result and fires `rank_math_mixpanel_optin_changed`; Rank Math's listener sends "WordPress Plugin Data Consent Changed" to Mixpanel without checking the stored state. All other events go through `track_event()`, which does check it. Our callback runs first (`PHP_INT_MIN`) and removes all listeners at that moment, so it does not matter when Rank Math registers its own, and the analytics host does not either (it changed twice between 1.0.260 and 1.0.285). Measured with an HTTP interceptor against 1.0.260, 1.0.275, 1.0.283 and 1.0.285, through the REST route `setupWizard/updateTrackingOptin` and the settings' `rank_math/settings/before_save`: 2 and 1 requests with 1.0.14, none now. To test on a fresh site, set the option `rank_math_registration_skip`; without it Rank Math does not load its tracking at all and the test proves nothing.
+
+**An opt-in from before (since 1.1.0).** Read filters only hide a stored `1`; Rank Math cannot delete it (`disable()` returns early on a value that already reads false), and it counted again after deactivation. It is deleted on `admin_init` and on deactivation. No activation hook: it does not run on updates. No "done" flag: it would be a database row of its own and would miss a value that an import brings back; `delete_option()` without a row is one indexed query. Residue, named in the README: files removed without deactivation before anybody opened the admin area.
 
 ---
 
@@ -181,7 +191,7 @@ Measured against 1.0.275 before the fix: with tracking opted in, `Optin::can_tra
 
 ## Tests
 
-`tests/test-hooks.php` runs standalone — no WordPress and no Rank Math. It stubs the WordPress functions the main file touches at load time, requires the plugin, then asserts hook names and priorities and invokes every callback: the three telemetry filters (including that a stored `true` still reads as `false`), the four Rank Math filters, the admin bar node removal, the updater bootstrap priority, the text domain path, and that the version constant matches the header. It also asserts the *absence* of the two constructs 1.0.9 relied on — `template_redirect` buffering and the `option_rank-math-options-general` filter. 17 cases; 6 of them fail against 1.0.9. CI runs it on every pull request and push to `main`.
+`tests/test-hooks.php` runs standalone — no WordPress and no Rank Math. It stubs the WordPress functions the main file touches at load time, requires the plugin, then asserts hook names and priorities and invokes every callback: the three telemetry filters (including that a stored `true` still reads as `false`), the four Rank Math filters, the admin bar node removal, the updater bootstrap priority, the text domain path, and that the version constant matches the header. It also asserts the *absence* of the two constructs 1.0.9 relied on — `template_redirect` buffering and the `option_rank-math-options-general` filter. It also fires `rank_math_mixpanel_optin_changed` with a listener registered after ours, and runs the deletion of a stored opt-in for one site and for a network of 150. 22 cases; 4 of them fail against 1.0.14. CI runs it on every pull request and push to `main`.
 
 ```bash
 php tests/test-hooks.php   # exit 0 = green
