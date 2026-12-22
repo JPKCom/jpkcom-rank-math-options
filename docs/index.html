@@ -152,7 +152,7 @@
             <dt class="phpdocumentor-table-of-contents__entry -constant -public">
     <a class="" href="namespaces/default.html#constant_JPKCOM_RANK_MATH_OPTIONS_VERSION">JPKCOM_RANK_MATH_OPTIONS_VERSION</a>
     <span>
-        &nbsp;: mixed&nbsp;= &#039;1.0.14&#039;                            </span>
+        &nbsp;: mixed&nbsp;= &#039;1.1.0&#039;                            </span>
 </dt>
 
     </dl>
@@ -172,6 +172,27 @@
                                 &nbsp;: void    </span>
 </dt>
 <dd>Load plugin text domain for translations</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_rank_math_options_silence_optin_event">jpkcom_rank_math_options_silence_optin_event()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Keep the opt-in itself from being reported.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_rank_math_options_delete_optin">jpkcom_rank_math_options_delete_optin()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Delete an opt-in that was stored while this plugin was not active.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_rank_math_options_deactivate">jpkcom_rank_math_options_deactivate()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Delete it on deactivation as well, on every site the plugin was active for.</dd>
 
     </dl>
 
@@ -292,7 +313,7 @@
     <span class="phpdocumentor-signature__visibility">public</span>
         <span class="phpdocumentor-signature__type">mixed</span>
     <span class="phpdocumentor-signature__name">JPKCOM_RANK_MATH_OPTIONS_VERSION</span>
-    = <span class="phpdocumentor-signature__default-value">&#039;1.0.14&#039;</span>
+    = <span class="phpdocumentor-signature__default-value">&#039;1.1.0&#039;</span>
 </code>
 
 
@@ -349,6 +370,155 @@ this call is what a bundled translation would need.</p>
             </dt>
                             <dd class="phpdocumentor-tag-list__definition">
                                             <span class="phpdocumentor-tag-link">1.0.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_rank_math_options_silence_optin_event">
+        jpkcom_rank_math_options_silence_optin_event()
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_silence_optin_event" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-rank-math-options.php"><a href="files/jpkcom-rank-math-options.html">jpkcom-rank-math-options.php</a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">187</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Keep the opt-in itself from being reported.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_rank_math_options_silence_optin_event</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p><code class="prettyprint">Optin::enable()</code> fires <code class="prettyprint">rank_math_mixpanel_optin_changed</code> whether or not the
+option could be stored, and Rank Math's listener then sends &quot;WordPress Plugin
+Data Consent Changed&quot; to Mixpanel without looking at the stored state. As the
+option always reads false here, every further click would send it again.</p>
+<p>Runs before all other listeners and removes them. Doing it at this moment and
+not on <code class="prettyprint">init</code> makes it independent of when Rank Math registers its listener.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_rank_math_options_silence_optin_event_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_silence_optin_event_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.1.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_rank_math_options_delete_optin">
+        jpkcom_rank_math_options_delete_optin()
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_delete_optin" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-rank-math-options.php"><a href="files/jpkcom-rank-math-options.html">jpkcom-rank-math-options.php</a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">209</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Delete an opt-in that was stored while this plugin was not active.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_rank_math_options_delete_optin</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>The filters above only hide it: it would count again as soon as the plugin is
+gone, and Rank Math cannot delete it either, because its own opt-out stops at
+a value that already reads false.</p>
+<p>Runs on admin requests, because an activation hook does not run on updates
+and because an import can bring the value back. Without a stored value
+<code class="prettyprint">delete_option()</code> costs one indexed query and writes nothing.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_rank_math_options_delete_optin_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_delete_optin_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.1.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_rank_math_options_deactivate">
+        jpkcom_rank_math_options_deactivate()
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_deactivate" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-rank-math-options.php"><a href="files/jpkcom-rank-math-options.html">jpkcom-rank-math-options.php</a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">229</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Delete it on deactivation as well, on every site the plugin was active for.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_rank_math_options_deactivate</span><span>(</span><span class="phpdocumentor-signature__argument"><span>[</span><span class="phpdocumentor-signature__argument__type">bool&nbsp;</span><span class="phpdocumentor-signature__argument__name">$network_wide</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">false</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>Covers sites whose admin area nobody has opened since the plugin was
+installed, and WP-CLI, which does not fire <code class="prettyprint">admin_init</code>.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$network_wide</span>
+                : <span class="phpdocumentor-argument-list__argument__type">bool</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">false</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Whether the plugin is deactivated for the network.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_rank_math_options_deactivate_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_rank_math_options_deactivate_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.1.0</span>
                                                                                                         
                                     </dd>
                         </dl>

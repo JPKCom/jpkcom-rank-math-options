@@ -3,28 +3,32 @@ plugin that applies opinionated defaults to <a
 href="https://wordpress.org/plugins/seo-by-rank-math/">Rank Math
 SEO</a>.</p>
 <p>Rank Math disables its <code>robots.txt</code> and
-<code>.htaccess</code> editors whenever the WordPress constant
-<code>DISALLOW_FILE_EDIT</code> or <code>DISALLOW_FILE_MODS</code> is
-set. This plugin re-enables them through the official
+<code>.htaccess</code> editors when changing files is forbidden on the
+site: through the WordPress constant <code>DISALLOW_FILE_EDIT</code> or
+<code>DISALLOW_FILE_MODS</code>, or through WordPress’ filter
+<code>file_mod_allowed</code>, which some hosts use. This plugin
+re-enables them through the official
 <code>rank_math/can_edit_file</code> filter, and trims a handful of Rank
 Math defaults that most site operators end up switching off by hand
 anyway.</p>
-<p><strong>Please note:</strong> because that is the only condition Rank
-Math checks, re-enabling the editors means overriding those constants
-where they are set. On Apache, <code>.htaccess</code> is effectively
-server configuration — activate this plugin only where that is
-intended.</p>
+<p><strong>Please note:</strong> re-enabling the editors means
+overriding these constants <strong>and a block set by the host through
+<code>file_mod_allowed</code></strong>. If nothing forbids changing
+files, this part of the plugin changes nothing. On Apache,
+<code>.htaccess</code> is effectively server configuration — activate
+this plugin only where that is intended.</p>
 <h3 id="key-features">Key Features</h3>
 <ul>
 <li><strong>Unlocks robots.txt / .htaccess editing</strong> in Rank Math
-SEO, including where <code>DISALLOW_FILE_EDIT</code> is set</li>
+SEO, including where <code>DISALLOW_FILE_EDIT</code>,
+<code>DISALLOW_FILE_MODS</code> or the host forbids it</li>
 <li><strong>Removes the “Search Engine Optimization by Rank Math” HTML
 comment</strong> from the frontend source</li>
 <li><strong>Removes the generator credit</strong> from Rank Math’s XML
 sitemap and its stylesheet</li>
 <li><strong>Forces Rank Math’s anonymous usage tracking / telemetry to
-off</strong>, and prevents an opt-in from being stored, so removing this
-plugin cannot leave tracking switched on behind it</li>
+off</strong>: an opt-in is neither stored nor reported to Rank Math, and
+one stored earlier is deleted</li>
 <li><strong>Cleans up the generated <code>llms.txt</code></strong> so
 the file opens with the site’s H1 as the format expects</li>
 <li><strong>Hides the Rank Math admin bar menu</strong> on the frontend
@@ -37,5 +41,5 @@ adjust</li>
 with SHA256 checksum verification</li>
 <li><strong>No dependencies</strong> beyond Rank Math SEO itself</li>
 </ul>
-<p>Verified against <strong>Rank Math 1.0.275</strong>.</p>
+<p>Verified against <strong>Rank Math 1.0.285</strong>.</p>
 <hr />

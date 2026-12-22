@@ -99,7 +99,7 @@
 https://github.com/JPKCom/jpkcom-rank-math-options<br />
 <strong>Description:</strong> Opinionated tweaks and options for the
 Rank Math SEO plugin.<br />
-<strong>Version:</strong> 1.0.14<br />
+<strong>Version:</strong> 1.1.0<br />
 <strong>Author:</strong> Jean Pierre Kolb <a href="mailto:jpk@jpkc.com"
 class="email">jpk@jpkc.com</a><br />
 <strong>Author URI:</strong> https://www.jpkc.com/<br />
@@ -111,7 +111,7 @@ htaccess<br />
 <strong>Tested up to:</strong> 7.2<br />
 <strong>Requires PHP:</strong> 8.3<br />
 <strong>Network:</strong> true<br />
-<strong>Stable tag:</strong> 1.0.14<br />
+<strong>Stable tag:</strong> 1.1.0<br />
 <strong>License:</strong> GPL-2.0-or-later<br />
 <strong>License URI:</strong>
 https://www.gnu.org/licenses/gpl-2.0.html<br />
@@ -127,28 +127,32 @@ plugin that applies opinionated defaults to <a
 href="https://wordpress.org/plugins/seo-by-rank-math/">Rank Math
 SEO</a>.</p>
 <p>Rank Math disables its <code>robots.txt</code> and
-<code>.htaccess</code> editors whenever the WordPress constant
-<code>DISALLOW_FILE_EDIT</code> or <code>DISALLOW_FILE_MODS</code> is
-set. This plugin re-enables them through the official
+<code>.htaccess</code> editors when changing files is forbidden on the
+site: through the WordPress constant <code>DISALLOW_FILE_EDIT</code> or
+<code>DISALLOW_FILE_MODS</code>, or through WordPress’ filter
+<code>file_mod_allowed</code>, which some hosts use. This plugin
+re-enables them through the official
 <code>rank_math/can_edit_file</code> filter, and trims a handful of Rank
 Math defaults that most site operators end up switching off by hand
 anyway.</p>
-<p><strong>Please note:</strong> because that is the only condition Rank
-Math checks, re-enabling the editors means overriding those constants
-where they are set. On Apache, <code>.htaccess</code> is effectively
-server configuration — activate this plugin only where that is
-intended.</p>
+<p><strong>Please note:</strong> re-enabling the editors means
+overriding these constants <strong>and a block set by the host through
+<code>file_mod_allowed</code></strong>. If nothing forbids changing
+files, this part of the plugin changes nothing. On Apache,
+<code>.htaccess</code> is effectively server configuration — activate
+this plugin only where that is intended.</p>
 <h3 id="key-features">Key Features</h3>
 <ul>
 <li><strong>Unlocks robots.txt / .htaccess editing</strong> in Rank Math
-SEO, including where <code>DISALLOW_FILE_EDIT</code> is set</li>
+SEO, including where <code>DISALLOW_FILE_EDIT</code>,
+<code>DISALLOW_FILE_MODS</code> or the host forbids it</li>
 <li><strong>Removes the “Search Engine Optimization by Rank Math” HTML
 comment</strong> from the frontend source</li>
 <li><strong>Removes the generator credit</strong> from Rank Math’s XML
 sitemap and its stylesheet</li>
 <li><strong>Forces Rank Math’s anonymous usage tracking / telemetry to
-off</strong>, and prevents an opt-in from being stored, so removing this
-plugin cannot leave tracking switched on behind it</li>
+off</strong>: an opt-in is neither stored nor reported to Rank Math, and
+one stored earlier is deleted</li>
 <li><strong>Cleans up the generated <code>llms.txt</code></strong> so
 the file opens with the site’s H1 as the format expects</li>
 <li><strong>Hides the Rank Math admin bar menu</strong> on the frontend
@@ -161,7 +165,7 @@ adjust</li>
 with SHA256 checksum verification</li>
 <li><strong>No dependencies</strong> beyond Rank Math SEO itself</li>
 </ul>
-<p>Verified against <strong>Rank Math 1.0.275</strong>.</p>
+<p>Verified against <strong>Rank Math 1.0.285</strong>.</p>
 <hr />
 <h2 id="installation">Installation</h2>
 <ol type="1">
@@ -186,21 +190,34 @@ class="sourceCode php"><code class="sourceCode php"><span id="cb1-1"><a href="#c
 <h2 id="faq">FAQ</h2>
 <h3 id="why-cant-i-edit-robots.txt-.htaccess-in-rank-math">Why can’t I
 edit robots.txt / .htaccess in Rank Math?</h3>
-<p>Rank Math checks a single condition: whether
-<code>DISALLOW_FILE_EDIT</code> or <code>DISALLOW_FILE_MODS</code> is
-defined and true in your <code>wp-config.php</code>. If neither is set,
-the editors are already available and this plugin changes nothing there.
-If one of them is set, this plugin overrides it by returning
-<code>true</code> on the <code>rank_math/can_edit_file</code> filter.
-Multisite makes no difference of its own.</p>
+<p>Because changing files is forbidden on the site. Rank Math checks
+<code>DISALLOW_FILE_EDIT</code> and WordPress’
+<code>wp_is_file_mod_allowed()</code>, which in turn covers
+<code>DISALLOW_FILE_MODS</code> and the filter
+<code>file_mod_allowed</code>. This plugin overrides all of them by
+returning <code>true</code> on the <code>rank_math/can_edit_file</code>
+filter. If none of them applies, the editors are already available and
+this plugin changes nothing there.</p>
+<p>On multisite, Rank Math has further rules that this plugin does not
+change: the <code>robots.txt</code> tab is never shown, and the
+<code>.htaccess</code> tab only to users with the
+<code>edit_htaccess</code> capability.</p>
 <h3 id="does-the-plugin-turn-telemetry-off-for-good">Does the plugin
 turn telemetry off for good?</h3>
-<p>Yes. Rank Math’s switch is the <code>rank_math_mixpanel_optin</code>
-option, and this plugin filters every read of it to <code>false</code> —
-so <code>Optin::can_track()</code> reports off no matter what is stored.
-It also blocks writes to that option, which means an opt-in never
-reaches the database. Deactivating this plugin therefore leaves tracking
-off, rather than switching it on.</p>
+<p>While it is active, yes. Rank Math’s switch is the
+<code>rank_math_mixpanel_optin</code> option. This plugin makes every
+read of it return <code>false</code>, blocks writes to it, and stops the
+message that Rank Math otherwise sends to its analytics service when
+somebody clicks on opt-in. The click has no effect then, and the switch
+shows “off” again after reloading.</p>
+<p>After you deactivate the plugin, tracking stays off until somebody
+opts in again in Rank Math. This includes an opt-in from the time before
+this plugin was installed: <strong>it is deleted</strong>, and
+deactivating the plugin does not bring it back. The deletion happens
+when somebody opens the admin area of the site, and again when the
+plugin is deactivated. Only if the plugin’s files are removed without
+deactivating it, and nobody has opened the admin area since it was
+installed, does an earlier opt-in survive.</p>
 <h3 id="does-this-plugin-require-rank-math-seo">Does this plugin require
 Rank Math SEO?</h3>
 <p>Yes. The plugin header declares
@@ -208,15 +225,52 @@ Rank Math SEO?</h3>
 prevent activation until Rank Math SEO is installed and active.</p>
 <h3 id="does-this-plugin-store-any-data-or-add-admin-pages">Does this
 plugin store any data or add admin pages?</h3>
-<p>No. It registers a handful of filters and one action, and has no UI,
-no options and no database writes of its own.</p>
+<p>No. It has no UI and stores nothing. The only change it makes to the
+database is deleting Rank Math’s stored tracking opt-in
+(<code>rank_math_mixpanel_optin</code>), if there is one.</p>
 <h3 id="does-this-plugin-auto-update">Does this plugin auto-update?</h3>
 <p>Yes. It uses a secure, self-hosted GitHub updater with SHA256
 checksum verification. Updates appear in <strong>Plugins → Installed
 Plugins</strong> just like any plugin from wordpress.org.</p>
 <hr />
 <h2 id="changelog">Changelog</h2>
-<h3 id="section">1.0.14</h3>
+<h3 id="section">1.1.0</h3>
+<ul>
+<li>Fixed: a click on Rank Math’s tracking opt-in still sent one message
+to Rank Math’s analytics service, with a hashed user and domain and the
+WordPress and PHP version, although the opt-in was never stored. Every
+further click sent it again. This message is no longer sent. Tested with
+Rank Math 1.0.260, 1.0.275, 1.0.283 and 1.0.285</li>
+<li>Fixed: an opt-in stored before this plugin was installed was only
+hidden and counted again after the plugin was deactivated, although the
+README said tracking stays off. <strong>The stored opt-in is now
+deleted</strong>, on the next visit to the admin area and on
+deactivation (on multisite for every site). If you want to use Rank
+Math’s tracking after removing this plugin, opt in again</li>
+<li>Docs: corrected which locks on changing files the plugin overrides.
+Rank Math now also respects WordPress’ <code>file_mod_allowed</code>
+filter, so the plugin overrides a block set by the host in this way,
+too. Rank Math’s own multisite rules are listed. No change in
+behaviour</li>
+<li>Fixed: every JPKCom plugin looked up the address of the update
+server on every page view. That normally takes milliseconds, but while
+the name service (DNS) of the server did not answer, each plugin delayed
+every page by up to ten seconds. The lookup now only happens when
+updates are actually requested (updater 1.5.2)</li>
+<li>Fixed: after a failed request to the update server, “View details”
+and a clicked update of a JPKCom plugin were refused for up to an hour
+with a message about a failed security verification, and
+<code>wp plugin update &lt;plugin&gt;</code> answered “already updated”.
+All three now ask the server again, and say that the update information
+is not available if that is the reason;
+<code>wp plugin update &lt;plugin&gt;</code> then ends with an error
+(exit code 1) instead of success. The checksum check of every package is
+unchanged</li>
+<li>Added: “Check again” on the Updates screen now also asks for new
+versions of the JPKCom plugins. Until now a new release could take up to
+30 hours to appear there</li>
+</ul>
+<h3 id="section-1">1.0.14</h3>
 <ul>
 <li>Fixed: a JPKCom plugin installed as a Git worktree or submodule,
 where <code>.git</code> is a file rather than a folder, is now
@@ -226,7 +280,7 @@ release package, which would have replaced the working tree. WordPress
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
 against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
 </ul>
-<h3 id="section-1">1.0.13</h3>
+<h3 id="section-2">1.0.13</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -249,14 +303,14 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-2">1.0.12</h3>
+<h3 id="section-3">1.0.12</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-3">1.0.11</h3>
+<h3 id="section-4">1.0.11</h3>
 <ul>
 <li>Security: the plugin header now carries
 <code>Update URI: https://github.com/JPKCom/jpkcom-rank-math-options</code>.
@@ -275,7 +329,7 @@ GitHub release and verifies its SHA-256 before running it, instead of
 executing whatever phpdoc.org serves that day. No effect on the shipped
 plugin</li>
 </ul>
-<h3 id="section-4">1.0.10</h3>
+<h3 id="section-5">1.0.10</h3>
 <ul>
 <li>Fixed: Rank Math’s usage tracking was not actually being switched
 off. The plugin rewrote a <code>usage_tracking</code> key in
@@ -319,7 +373,7 @@ Its only effect is to override an explicit
 neither constant defined Rank Math already allows the editors. See
 <code>CLAUDE.md</code> for the trade-off</li>
 </ul>
-<h3 id="section-5">1.0.9</h3>
+<h3 id="section-6">1.0.9</h3>
 <ul>
 <li>Changed: the update manifest generator now defaults a missing
 <code>Network:</code> header to false instead of true, matching
@@ -333,7 +387,7 @@ repository are now English throughout, and the developer notes in
 <code>CLAUDE.md</code> were translated and trimmed. No effect on the
 shipped plugin</li>
 </ul>
-<h3 id="section-6">1.0.8</h3>
+<h3 id="section-7">1.0.8</h3>
 <ul>
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.1</li>
 <li>Changed: the bundled updater’s runtime floor now matches the
@@ -345,7 +399,7 @@ and <code>tested</code> now say 6.9 and 7.1. They only apply when the
 README metadata cannot be read, but a stale fallback would have
 published a minimum the plugin no longer supports</li>
 </ul>
-<h3 id="section-7">1.0.7</h3>
+<h3 id="section-8">1.0.7</h3>
 <ul>
 <li>Added: plugin banners (<code>assets/banner-1544x500.avif</code>,
 <code>assets/banner-772x250.avif</code>) — a plain <code>#3c4955</code>
@@ -353,7 +407,7 @@ surface with no lettering. The update manifest already advertised these
 two URLs, but nothing was published under them, so the plugin card in
 wp-admin had a broken banner</li>
 </ul>
-<h3 id="section-8">1.0.6</h3>
+<h3 id="section-9">1.0.6</h3>
 <ul>
 <li>CI: the release step no longer copies the staging directory into
 itself, so the ZIP has no empty
@@ -367,7 +421,7 @@ to full commit SHAs</li>
 <li>CI: security and regression tests now run on every pull request,
 where a plugin has them</li>
 </ul>
-<h3 id="section-9">1.0.5</h3>
+<h3 id="section-10">1.0.5</h3>
 <ul>
 <li>Security: update packages are now verified <em>before</em>
 installation — the verified file is handed to WordPress instead of being
@@ -392,12 +446,12 @@ instead of being retried on every admin request</li>
 <li>Added: CI workflow on every pull request (PHP lint, named-argument
 check, YAML validation, action-pinning guard)</li>
 </ul>
-<h3 id="section-10">1.0.4</h3>
+<h3 id="section-11">1.0.4</h3>
 <ul>
 <li>Normalized license fallback defaults (updater and release workflow)
 to <code>GPL-2.0-or-later</code> with the HTTPS license URI</li>
 </ul>
-<h3 id="section-11">1.0.3</h3>
+<h3 id="section-12">1.0.3</h3>
 <ul>
 <li>Security: updater prefers an exact match against the manifest
 <code>download_url</code> over the slug heuristic, so a tampered
@@ -414,7 +468,7 @@ completing the <code>no_update</code> transient entry
 (<code>new_version</code>, <code>package</code>, <code>tested</code>,
 <code>requires_php</code>)</li>
 </ul>
-<h3 id="section-12">1.0.2</h3>
+<h3 id="section-13">1.0.2</h3>
 <ul>
 <li><strong>Fix sitemap credit filter name</strong> — v1.0.1 targeted
 the non-existent <code>rank_math/sitemap/remove_credits</code>; Rank
@@ -431,7 +485,7 @@ intro paragraph preceding the first Markdown H1 so the file conforms to
 the llms.txt spec (the line is hardcoded in Rank Math and has no filter;
 we intercept the response body on <code>template_redirect</code>)</li>
 </ul>
-<h3 id="section-13">1.0.1</h3>
+<h3 id="section-14">1.0.1</h3>
 <ul>
 <li><strong>Remove Rank Math frontend credit</strong> — applies
 <code>rank_math/frontend/remove_credit_notice</code> to strip the
@@ -446,7 +500,7 @@ v1.0.2 — filter does not exist)</li>
 from the WordPress admin bar via <code>remove_node( 'rank-math' )</code>
 at priority 999</li>
 </ul>
-<h3 id="section-14">1.0.0</h3>
+<h3 id="section-15">1.0.0</h3>
 <ul>
 <li>Initial release</li>
 <li><code>rank_math/can_edit_file</code> filter returning

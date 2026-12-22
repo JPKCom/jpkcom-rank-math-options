@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Rank Math Options  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-rank-math-options  
 **Description:** Opinionated tweaks and options for the Rank Math SEO plugin.  
-**Version:** 1.0.14  
+**Version:** 1.1.0  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com/  
 **Contributors:** JPKCom  
@@ -13,7 +13,7 @@
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
 **Network:** true  
-**Stable tag:** 1.0.14  
+**Stable tag:** 1.1.0  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-rank-math-options  
@@ -27,16 +27,16 @@ A small companion plugin that enables Rank Math SEO features that are disabled b
 
 **JPKCom Rank Math Options** is a lightweight helper plugin that applies opinionated defaults to [Rank Math SEO](https://wordpress.org/plugins/seo-by-rank-math/).
 
-Rank Math disables its `robots.txt` and `.htaccess` editors whenever the WordPress constant `DISALLOW_FILE_EDIT` or `DISALLOW_FILE_MODS` is set. This plugin re-enables them through the official `rank_math/can_edit_file` filter, and trims a handful of Rank Math defaults that most site operators end up switching off by hand anyway.
+Rank Math disables its `robots.txt` and `.htaccess` editors when changing files is forbidden on the site: through the WordPress constant `DISALLOW_FILE_EDIT` or `DISALLOW_FILE_MODS`, or through WordPress' filter `file_mod_allowed`, which some hosts use. This plugin re-enables them through the official `rank_math/can_edit_file` filter, and trims a handful of Rank Math defaults that most site operators end up switching off by hand anyway.
 
-**Please note:** because that is the only condition Rank Math checks, re-enabling the editors means overriding those constants where they are set. On Apache, `.htaccess` is effectively server configuration — activate this plugin only where that is intended.
+**Please note:** re-enabling the editors means overriding these constants **and a block set by the host through `file_mod_allowed`**. If nothing forbids changing files, this part of the plugin changes nothing. On Apache, `.htaccess` is effectively server configuration — activate this plugin only where that is intended.
 
 ### Key Features
 
-- **Unlocks robots.txt / .htaccess editing** in Rank Math SEO, including where `DISALLOW_FILE_EDIT` is set
+- **Unlocks robots.txt / .htaccess editing** in Rank Math SEO, including where `DISALLOW_FILE_EDIT`, `DISALLOW_FILE_MODS` or the host forbids it
 - **Removes the "Search Engine Optimization by Rank Math" HTML comment** from the frontend source
 - **Removes the generator credit** from Rank Math's XML sitemap and its stylesheet
-- **Forces Rank Math's anonymous usage tracking / telemetry to off**, and prevents an opt-in from being stored, so removing this plugin cannot leave tracking switched on behind it
+- **Forces Rank Math's anonymous usage tracking / telemetry to off**: an opt-in is neither stored nor reported to Rank Math, and one stored earlier is deleted
 - **Cleans up the generated `llms.txt`** so the file opens with the site's H1 as the format expects
 - **Hides the Rank Math admin bar menu** on the frontend and in the backend
 - **Network-ready** — can be network-activated and takes effect on every site
@@ -44,7 +44,7 @@ Rank Math disables its `robots.txt` and `.htaccess` editors whenever the WordPre
 - **Secure self-hosted updates** — GitHub-based updater with SHA256 checksum verification
 - **No dependencies** beyond Rank Math SEO itself
 
-Verified against **Rank Math 1.0.275**.
+Verified against **Rank Math 1.0.285**.
 
 ---
 
@@ -70,16 +70,20 @@ remove_filter( 'rank_math/can_edit_file', '__return_true' );
 ## FAQ
 
 ### Why can't I edit robots.txt / .htaccess in Rank Math?
-Rank Math checks a single condition: whether `DISALLOW_FILE_EDIT` or `DISALLOW_FILE_MODS` is defined and true in your `wp-config.php`. If neither is set, the editors are already available and this plugin changes nothing there. If one of them is set, this plugin overrides it by returning `true` on the `rank_math/can_edit_file` filter. Multisite makes no difference of its own.
+Because changing files is forbidden on the site. Rank Math checks `DISALLOW_FILE_EDIT` and WordPress' `wp_is_file_mod_allowed()`, which in turn covers `DISALLOW_FILE_MODS` and the filter `file_mod_allowed`. This plugin overrides all of them by returning `true` on the `rank_math/can_edit_file` filter. If none of them applies, the editors are already available and this plugin changes nothing there.
+
+On multisite, Rank Math has further rules that this plugin does not change: the `robots.txt` tab is never shown, and the `.htaccess` tab only to users with the `edit_htaccess` capability.
 
 ### Does the plugin turn telemetry off for good?
-Yes. Rank Math's switch is the `rank_math_mixpanel_optin` option, and this plugin filters every read of it to `false` — so `Optin::can_track()` reports off no matter what is stored. It also blocks writes to that option, which means an opt-in never reaches the database. Deactivating this plugin therefore leaves tracking off, rather than switching it on.
+While it is active, yes. Rank Math's switch is the `rank_math_mixpanel_optin` option. This plugin makes every read of it return `false`, blocks writes to it, and stops the message that Rank Math otherwise sends to its analytics service when somebody clicks on opt-in. The click has no effect then, and the switch shows "off" again after reloading.
+
+After you deactivate the plugin, tracking stays off until somebody opts in again in Rank Math. This includes an opt-in from the time before this plugin was installed: **it is deleted**, and deactivating the plugin does not bring it back. The deletion happens when somebody opens the admin area of the site, and again when the plugin is deactivated. Only if the plugin's files are removed without deactivating it, and nobody has opened the admin area since it was installed, does an earlier opt-in survive.
 
 ### Does this plugin require Rank Math SEO?
 Yes. The plugin header declares `Requires Plugins: seo-by-rank-math`, so WordPress will prevent activation until Rank Math SEO is installed and active.
 
 ### Does this plugin store any data or add admin pages?
-No. It registers a handful of filters and one action, and has no UI, no options and no database writes of its own.
+No. It has no UI and stores nothing. The only change it makes to the database is deleting Rank Math's stored tracking opt-in (`rank_math_mixpanel_optin`), if there is one.
 
 ### Does this plugin auto-update?
 Yes. It uses a secure, self-hosted GitHub updater with SHA256 checksum verification. Updates appear in **Plugins → Installed Plugins** just like any plugin from wordpress.org.
@@ -87,6 +91,14 @@ Yes. It uses a secure, self-hosted GitHub updater with SHA256 checksum verificat
 ---
 
 ## Changelog
+
+### 1.1.0
+* Fixed: a click on Rank Math's tracking opt-in still sent one message to Rank Math's analytics service, with a hashed user and domain and the WordPress and PHP version, although the opt-in was never stored. Every further click sent it again. This message is no longer sent. Tested with Rank Math 1.0.260, 1.0.275, 1.0.283 and 1.0.285
+* Fixed: an opt-in stored before this plugin was installed was only hidden and counted again after the plugin was deactivated, although the README said tracking stays off. **The stored opt-in is now deleted**, on the next visit to the admin area and on deactivation (on multisite for every site). If you want to use Rank Math's tracking after removing this plugin, opt in again
+* Docs: corrected which locks on changing files the plugin overrides. Rank Math now also respects WordPress' `file_mod_allowed` filter, so the plugin overrides a block set by the host in this way, too. Rank Math's own multisite rules are listed. No change in behaviour
+* Fixed: every JPKCom plugin looked up the address of the update server on every page view. That normally takes milliseconds, but while the name service (DNS) of the server did not answer, each plugin delayed every page by up to ten seconds. The lookup now only happens when updates are actually requested (updater 1.5.2)
+* Fixed: after a failed request to the update server, "View details" and a clicked update of a JPKCom plugin were refused for up to an hour with a message about a failed security verification, and `wp plugin update <plugin>` answered "already updated". All three now ask the server again, and say that the update information is not available if that is the reason; `wp plugin update <plugin>` then ends with an error (exit code 1) instead of success. The checksum check of every package is unchanged
+* Added: "Check again" on the Updates screen now also asks for new versions of the JPKCom plugins. Until now a new release could take up to 30 hours to appear there
 
 ### 1.0.14
 * Fixed: a JPKCom plugin installed as a Git worktree or submodule, where `.git` is a file rather than a folder, is now recognised as a version-control checkout and is no longer offered the release package, which would have replaced the working tree. WordPress 7.2's own automatic updater checks the same way (updater 1.5.1)
