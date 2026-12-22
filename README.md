@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Rank Math Options  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-rank-math-options  
 **Description:** Opinionated tweaks and options for the Rank Math SEO plugin.  
-**Version:** 1.0.14  
+**Version:** 1.1.0  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com/  
 **Contributors:** JPKCom  
@@ -13,7 +13,7 @@
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
 **Network:** true  
-**Stable tag:** 1.0.14  
+**Stable tag:** 1.1.0  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-rank-math-options  
@@ -92,7 +92,7 @@ Yes. It uses a secure, self-hosted GitHub updater with SHA256 checksum verificat
 
 ## Changelog
 
-### 1.1.0 (unreleased)
+### 1.1.0
 * Fixed: a click on Rank Math's tracking opt-in still sent one message to Rank Math's analytics service, with a hashed user and domain and the WordPress and PHP version, although the opt-in was never stored. Every further click sent it again. This message is no longer sent. Tested with Rank Math 1.0.260, 1.0.275, 1.0.283 and 1.0.285
 * Fixed: an opt-in stored before this plugin was installed was only hidden and counted again after the plugin was deactivated, although the README said tracking stays off. **The stored opt-in is now deleted**, on the next visit to the admin area and on deactivation (on multisite for every site). If you want to use Rank Math's tracking after removing this plugin, opt in again
 * Docs: corrected which locks on changing files the plugin overrides. Rank Math now also respects WordPress' `file_mod_allowed` filter, so the plugin overrides a block set by the host in this way, too. Rank Math's own multisite rules are listed. No change in behaviour
