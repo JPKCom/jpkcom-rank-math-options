@@ -130,7 +130,7 @@ Triggered by **pushing a `v*` tag** — that tag push is the only trigger, and t
 6. Generate PHPDoc via `phpDocumentor.phar` using `phpdoc.xml`
 7. Check the finished manifest against the tag and the ZIP
 8. Upload ZIP + `.sha256` to the GitHub release
-9. Publish `gh-pages-deploy/` (manifest + html + docs + assets) to the `gh-pages` branch
+9. Publish `gh-pages-deploy/` (manifest + html + docs + assets) to the `gh-pages` branch. The documentation page (`index.html` there) is README.md through `.github/docs-page.html` and `.github/docs-page.lua`, styled by [JPKCSS](https://jpkcom.github.io/jpkcss/); both files are identical in every JPKCom plugin.
 
 ### Manifest fields consumed by the updater
 `name`, `display_name`, `slug`, `version`, `download_url`, `checksum_sha256`, `requires`, `tested`, `requires_php`, `author`, `author_profile`, `contributors`, `tags`, `license`, `license_uri`, `text_domain`, `domain_path`, `network`, `requires_plugins`, `homepage`, `last_updated`, `sections.{description,installation,changelog,faq}`, `readme_html`, `banners.{low,high}`, `icons.{1x,2x,default}`.
